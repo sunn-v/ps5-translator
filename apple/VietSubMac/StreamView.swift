@@ -15,6 +15,7 @@ struct StreamView: View {
     @State private var session: RemotePlaySession?
     @State private var status: String? = "Đang kết nối…"
     @State private var editingROI = false
+    @AppStorage("tvMode") private var tvMode = false
     @State private var connectedOnce = false
     @State private var retries = 0
 
@@ -37,10 +38,20 @@ struct StreamView: View {
                 .help("Dịch chữ trong điện thoại, tin nhắn, menu (⌘T); bấm lại để tắt")
                 Toggle("Vùng phụ đề", systemImage: "rectangle.dashed", isOn: $editingROI)
                     .help("Kéo khung trùm lên dòng phụ đề của game")
+                Toggle(pipeline.tvClients > 0 ? "Chế độ TV (\(pipeline.tvClients) TV)" : "Chế độ TV",
+                       systemImage: "tv", isOn: $tvMode)
+                    .help("Chơi trên TV: Mac tắt tiếng, không gửi tay cầm của Mac; phụ đề gửi sang app VietSub trên TV")
             }
+            .onChange(of: tvMode) { session?.setTVMode(tvMode) }
             .subtitleTranslation(pipeline)
-            .task { await run() }
-            .onDisappear { closeSession() }
+            .task {
+                pipeline.startTV() // TV (app VietSub Android TV) tự tìm và nhận phụ đề khi đang stream
+                await run()
+            }
+            .onDisappear {
+                pipeline.stopTV()
+                closeSession()
+            }
     }
 
     /// Khung giải mã → hiển thị + quét phụ đề.
@@ -91,6 +102,7 @@ struct StreamView: View {
                 Task { @MainActor in handle(event) }
             }, onFrame: onFrame)
             try s.start()
+            s.setTVMode(tvMode)
             session = s
         } catch {
             status = "\(error)"

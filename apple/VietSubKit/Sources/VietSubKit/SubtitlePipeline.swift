@@ -38,9 +38,10 @@ public enum AISettings {
 /// OCR (SubtitleScanner) → T0 kho câu → T1 Apple Translation (hiện ngay) → T2 AI (thay chữ tại chỗ khi về).
 @MainActor @Observable
 public final class SubtitlePipeline {
-    public private(set) var current: Subtitle?
+    public private(set) var current: Subtitle? { didSet { publishSubtitle() } }
     public var roi: SubtitleROI {
         didSet {
+            publishSubtitle()
             scanner.roi = roi
             screenScanner.exclude = roi
             if let data = try? JSONEncoder().encode(roi) { UserDefaults.standard.set(data, forKey: "subtitleROI") }
@@ -53,7 +54,10 @@ public final class SubtitlePipeline {
             if !screenMode { screenBlocks = [] }
         }
     }
-    public private(set) var screenBlocks: [ScreenBlock] = []
+    public private(set) var screenBlocks: [ScreenBlock] = [] { didSet { publishScreen() } }
+    /// Số TV (app VietSub Android TV) đang nhận phụ đề.
+    public private(set) var tvClients = 0
+    @ObservationIgnored private var tvLink: TvLink?
     /// Lỗi dịch gần nhất (ví dụ chưa tải gói EN→VI, API key sai), hiện cho người dùng.
     public private(set) var translationError: String?
 
@@ -111,6 +115,46 @@ public final class SubtitlePipeline {
     public nonisolated func push(_ frame: CVPixelBuffer, time: Double = CACurrentMediaTime()) {
         scanner.push(frame, time: time)
         screenScanner.push(frame, time: time) // tự bỏ qua khi chế độ dịch màn hình đang tắt
+    }
+
+    /// Bắt đầu gửi phụ đề sang TV (Bonjour + WebSocket trong LAN). Gọi khi mở cửa sổ stream, không gọi trong init:
+    /// SwiftUI có thể tạo pipeline rồi bỏ, mỗi lần như vậy sẽ quảng bá một dịch vụ thừa.
+    public func startTV() {
+        guard tvLink == nil else { return }
+        let box = WeakBox()
+        box.pipeline = self
+        let link = TvLink { n in Task { @MainActor in box.pipeline?.tvClients = n } }
+        try? link.start()
+        tvLink = link
+        publishSubtitle()
+        publishScreen()
+    }
+
+    public func stopTV() {
+        tvLink?.stop()
+        tvLink = nil
+        tvClients = 0
+    }
+
+    /// Câu đang hiện + kiểu chữ + vùng phụ đề (TV vẽ đúng chỗ phụ đề gốc trên hình HDMI). vi null = ẩn.
+    private func publishSubtitle() {
+        guard let tvLink else { return }
+        let d = UserDefaults.standard
+        tvLink.send(kind: "sub", [
+            "id": current?.id ?? 0,
+            "vi": current?.vi ?? NSNull(),
+            "roi": ["x": roi.x, "y": roi.y, "w": roi.w, "h": roi.h],
+            "font": d.object(forKey: SubtitleStyle.fontSizeKey) as? Double ?? 36,
+            "bg": d.object(forKey: SubtitleStyle.backgroundKey) as? Double ?? 0.85,
+            "offset": d.object(forKey: SubtitleStyle.offsetKey) as? Double ?? 0,
+        ])
+    }
+
+    /// Các khối dịch màn hình đã có bản dịch (toạ độ tỉ lệ, gốc trên-trái); mảng rỗng = xoá.
+    private func publishScreen() {
+        tvLink?.send(kind: "screen", ["blocks": screenBlocks.compactMap { b in
+            b.vi.map { ["x": b.rect.minX, "y": b.rect.minY, "w": b.rect.width, "h": b.rect.height, "lh": b.lineHeight, "vi": $0] }
+        }])
     }
 
     /// Khối chữ đứng yên trên màn hình → hiện bản đã có (phiên này / kho câu), gửi dịch các khối còn thiếu một lần.

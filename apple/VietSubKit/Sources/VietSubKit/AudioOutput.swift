@@ -93,6 +93,11 @@ final class AudioOutput: @unchecked Sendable {
 
     var isRunning: Bool { engine.isRunning }
 
+    /// Chế độ TV: tiếng đã ra loa TV qua HDMI, Mac im để khỏi vọng.
+    func setMuted(_ muted: Bool) {
+        engine.mainMixerNode.outputVolume = muted ? 0 : 1
+    }
+
     func push(_ samples: UnsafeBufferPointer<Int16>) {
         ring.withLock { $0.push(samples) }
     }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner launcher Android TV 320×180: nền tối, vạch phụ đề vàng. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF14182B" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FF2B3150" android:pathData="M40,40h240v80h-240z" />
+    <path android:fillColor="#FFFFD34E" android:pathData="M70,135h180v14h-180z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M100,155h120v8h-120z" />
+</vector>

@@ -186,11 +186,19 @@ Metrics.span(line_id, stage, ts) → CSV/JSON
 - [ ] Chưa thử với điện thoại/menu GTA thật.
 
 ### M5 – Chế độ người xem + TV Sony (1 tuần)
-- [ ] Kết nối không gửi input, ẩn video, 720p30, Mac chạy nền (menu bar).
-- [ ] `tvlink`: mDNS `_vietsub._tcp` + WebSocket, mã ghép 8 số đổi mỗi 60 s.
-- [ ] App Android TV: foreground service + `TYPE_APPLICATION_OVERLAY`, nhận `{id, vi, tier}`, thay chữ theo id.
+- [x] "Chế độ TV" trong cửa sổ stream: Mac tắt tiếng, không gửi tay cầm (người chơi cầm tay cầm nối PS5, nhìn TV). Đã xác nhận: TV
+      vẫn hiện game qua HDMI và tay cầm nối PS5 vẫn chơi được khi Mac stream. Giữ 1080p60 (OCR cần độ nét); chưa làm chạy nền/menu bar.
+- [x] TvLink (Swift, Network.framework — không qua Rust): Bonjour `_vietsub._tcp` + WebSocket JSON (`sub`: câu + vùng + kiểu chữ;
+      `screen`: khối dịch màn hình); TV mới vào nhận ngay trạng thái mới nhất; có test với client WebSocket thật.
+      Chưa có mã ghép (chỉ là chữ phụ đề trong LAN).
+- [x] App Android TV (`tv/`, Kotlin, minSdk 26): foreground service + `TYPE_APPLICATION_OVERLAY`, NsdManager tìm Mac, OkHttp
+      WebSocket, vẽ phụ đề đúng chỗ phụ đề gốc + khối dịch màn hình; tự nối lại; `tv/install-tv.sh` cài + cấp quyền qua adb.
       Nếu Sony ẩn mục "hiển thị trên ứng dụng khác": cấp quyền qua `adb shell appops set <pkg> SYSTEM_ALERT_WINDOW allow`.
 - **Xong khi:** chơi GTA 6 trên TV bằng HDMI, phụ đề Việt hiện đè lên, chậm hơn bản Mac ≤ 100 ms.
+- **Thử thật (01/12, BRAVIA 4K VH22, Android 12):** cài qua `tv/install-tv.sh` (adb 5555, appops cấp quyền vẽ đè), TV tự tìm Mac
+  0,3 s + nối 0,2 s; bản dịch (dịch màn hình: "PUT DOWN" → "BỎ XUỐNG") hiện đè lên hình HDMI ✅. Phải bật
+  `usesCleartextTraffic` (Android 9+ chặn ws://). Sony chặn screencap/uiautomator → trạng thái app ghi ra logcat (`-s VietSubTV`).
+  Chưa đo: trễ so với bản Mac; chưa có mã ghép.
 
 ### M6 – Hoàn thiện & phát hành (3–4 ngày)
 - [ ] Onboarding: bật Remote Play, tạo tài khoản phụ, ghép máy, chọn chế độ.

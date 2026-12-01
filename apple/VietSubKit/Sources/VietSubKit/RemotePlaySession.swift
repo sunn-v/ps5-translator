@@ -23,6 +23,7 @@ public final class RemotePlaySession: @unchecked Sendable {
     private let opus = UnsafeMutablePointer<ChiakiOpusDecoder>.allocate(capacity: 1)
     private let audio = AudioOutput()
     private var gamepad: GamepadInput?
+    private var inputEnabled = true
     private let onEvent: @Sendable (Event) -> Void
     private var decoder: VideoDecoder!
     private let lock = NSLock()
@@ -107,7 +108,19 @@ public final class RemotePlaySession: @unchecked Sendable {
 
     private func setController(_ state: ChiakiControllerState) {
         var state = state
-        lock.withLock { if !closed { _ = chiaki_session_set_controller_state(session, &state) } }
+        lock.withLock { if !closed, inputEnabled { _ = chiaki_session_set_controller_state(session, &state) } }
+    }
+
+    /// Chế độ TV: người chơi cầm tay cầm nối thẳng PS5 và nghe tiếng TV → Mac tắt tiếng, không gửi tay cầm của Mac.
+    public func setTVMode(_ on: Bool) {
+        audio.setMuted(on)
+        lock.withLock {
+            inputEnabled = !on
+            guard on, !closed else { return }
+            var idle = ChiakiControllerState() // nhả mọi nút Mac đang giữ, kẻo PS5 tưởng vẫn bấm
+            chiaki_controller_state_set_idle(&idle)
+            _ = chiaki_session_set_controller_state(session, &idle)
+        }
     }
 
     /// Dừng và giải phóng. Gọi được nhiều lần; không gọi từ trong callback `onEvent` (join chính luồng đó).

@@ -43,6 +43,14 @@ tiếng lóng. Sửa trong app: Cài đặt → Nhân vật → **Mở hồ sơ 
 đóng/mở lại cửa sổ stream là áp dụng. App liệt kê nhãn người nói mới gặp chưa khai báo; bản AI cũ trong kho tự dịch lại khi hồ sơ đổi.
 Xem prompt thật: `cargo test --manifest-path core/Cargo.toml -p vietsub-core print_gta6_prompt -- --ignored --nocapture`.
 
+**Phụ đề lên TV (M5):** PS5 nối HDMI vào TV như thường, Mac stream bằng VietSub để đọc phụ đề, app **VietSub TV**
+(thư mục `tv/`, Android TV/Google TV) vẽ bản dịch đè lên hình HDMI. Bật **Chế độ TV** trong cửa sổ stream (Mac tắt tiếng,
+không gửi tay cầm của Mac — bạn chơi bằng tay cầm nối PS5). TV tự tìm Mac trong LAN (Bonjour `_vietsub._tcp`).
+
+```bash
+./tv/install-tv.sh <IP-TV>     # build APK, cài qua adb, cấp quyền vẽ đè, mở app (xem chuẩn bị ở đầu script)
+```
+
 **Bench OCR** (không cần PS5, cần `brew install ffmpeg-full` để tạo video mẫu):
 
 ```bash

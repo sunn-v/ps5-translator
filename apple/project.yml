@@ -30,7 +30,8 @@ targets:
         CFBundleDisplayName: VietSub
         LSApplicationCategoryType: public.app-category.games
         NSHumanReadableCopyright: "AGPL-3.0 · dựa trên chiaki-ng"
-        NSLocalNetworkUsageDescription: "VietSub tìm và kết nối PS5 trong mạng LAN để chơi Remote Play."
+        NSLocalNetworkUsageDescription: "VietSub tìm và kết nối PS5 trong mạng LAN để chơi Remote Play, và gửi phụ đề sang TV."
+        NSBonjourServices: [_vietsub._tcp]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cafe.getapps.vietsub

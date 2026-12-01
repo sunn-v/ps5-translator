@@ -22,9 +22,13 @@
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.games</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_vietsub._tcp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>AGPL-3.0 · dựa trên chiaki-ng</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>VietSub tìm và kết nối PS5 trong mạng LAN để chơi Remote Play.</string>
+	<string>VietSub tìm và kết nối PS5 trong mạng LAN để chơi Remote Play, và gửi phụ đề sang TV.</string>
 </dict>
 </plist>
