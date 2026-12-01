@@ -1,0 +1,444 @@
+From 24707e4e123e807470d5843666bee9fc4c77aac6 Mon Sep 17 00:00:00 2001
+From: vietsub <vietsub@local>
+Date: Mon, 30 Nov 2026 07:49:14 +0000
+Subject: [PATCH] vietsub P0 spike: subtitle OCR + EN->VI on stream
+
+---
+ android/app/build.gradle                      |   6 +-
+ .../metallic/chiaki/stream/StreamActivity.kt  |  19 ++
+ .../chiaki/vietsub/SubtitleScanner.kt         | 285 ++++++++++++++++++
+ .../src/main/res/layout/activity_stream.xml   |  19 ++
+ android/app/src/main/res/values/strings.xml   |   2 +-
+ android/gradle/libs.versions.toml             |   2 +
+ 6 files changed, 331 insertions(+), 2 deletions(-)
+ create mode 100644 android/app/src/main/java/com/metallic/chiaki/vietsub/SubtitleScanner.kt
+
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 61618b5..8d38693 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -25,7 +25,7 @@ android {
+     ndkVersion "28.2.13676358"
+ 
+     defaultConfig {
+-        applicationId "com.metallic.chiaki"
++        applicationId "com.metallic.chiaki.vietsub"
+         minSdk 24
+         targetSdk 35
+         versionCode 12
+@@ -132,5 +132,9 @@ dependencies {
+ 
+     implementation libs.oboe
+ 
++    // ps5vietsub P0 spike: on-device OCR + EN->VI translation
++    implementation libs.mlkit.text.recognition
++    implementation libs.mlkit.translate
++
+     testImplementation 'junit:junit:4.13.2'
+ }
+diff --git a/android/app/src/main/java/com/metallic/chiaki/stream/StreamActivity.kt b/android/app/src/main/java/com/metallic/chiaki/stream/StreamActivity.kt
+index c15e57c..e502897 100644
+--- a/android/app/src/main/java/com/metallic/chiaki/stream/StreamActivity.kt
++++ b/android/app/src/main/java/com/metallic/chiaki/stream/StreamActivity.kt
+@@ -31,6 +31,7 @@ import com.metallic.chiaki.session.*
+ import com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment
+ import com.metallic.chiaki.touchcontrols.TouchControlsFragment
+ import com.metallic.chiaki.touchcontrols.TouchpadOnlyFragment
++import com.metallic.chiaki.vietsub.SubtitleScanner
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.flow.launchIn
+ import kotlinx.coroutines.flow.onEach
+@@ -55,6 +56,8 @@ class StreamActivity : AppCompatActivity()
+ 
+ 	private val uiVisibilityHandler = Handler(Looper.getMainLooper())
+ 
++	private var subtitleScanner: SubtitleScanner? = null
++
+ 	override fun onCreate(savedInstanceState: Bundle?)
+ 	{
+ 		super.onCreate(savedInstanceState)
+@@ -118,6 +121,19 @@ class StreamActivity : AppCompatActivity()
+ 		//viewModel.session.attachToTextureView(textureView)
+ 		viewModel.session.attachToSurfaceView(binding.surfaceView)
+ 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
++
++		subtitleScanner = SubtitleScanner(binding.surfaceView, getExternalFilesDir("vietsub"), { ev ->
++			if(ev.vi == null)
++				binding.vietsubText.visibility = View.GONE
++			else
++			{
++				binding.vietsubText.text = ev.vi
++				binding.vietsubText.visibility = View.VISIBLE
++			}
++		})
++		viewModel.session.state.observe(this, Observer {
++			if(it is StreamStateConnected) subtitleScanner?.start() else subtitleScanner?.stop()
++		})
+ 		adjustStreamViewAspect()
+ 
+ 		if(Preferences(this).rumbleEnabled)
+@@ -163,6 +179,7 @@ class StreamActivity : AppCompatActivity()
+ 	override fun onPause()
+ 	{
+ 		super.onPause()
++		subtitleScanner?.stop()
+ 		viewModel.session.pause()
+ 	}
+ 
+@@ -170,6 +187,8 @@ class StreamActivity : AppCompatActivity()
+ 	{
+ 		super.onDestroy()
+ 		controlsJob?.cancel()
++		subtitleScanner?.release()
++		subtitleScanner = null
+ 	}
+ 
+ 	private fun reconnect()
+diff --git a/android/app/src/main/java/com/metallic/chiaki/vietsub/SubtitleScanner.kt b/android/app/src/main/java/com/metallic/chiaki/vietsub/SubtitleScanner.kt
+new file mode 100644
+index 0000000..0fc52d6
+--- /dev/null
++++ b/android/app/src/main/java/com/metallic/chiaki/vietsub/SubtitleScanner.kt
+@@ -0,0 +1,285 @@
++// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
++// ps5vietsub P0 spike: read the subtitle band of the stream, OCR it, translate EN->VI,
++// and log per-stage latency so we know where the delay comes from.
++
++package com.metallic.chiaki.vietsub
++
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.Rect
++import android.graphics.RectF
++import android.os.Handler
++import android.os.HandlerThread
++import android.os.Looper
++import android.os.SystemClock
++import android.util.Log
++import android.view.PixelCopy
++import android.view.SurfaceView
++import com.google.android.gms.tasks.Tasks
++import com.google.mlkit.common.model.DownloadConditions
++import com.google.mlkit.nl.translate.TranslateLanguage
++import com.google.mlkit.nl.translate.Translation
++import com.google.mlkit.nl.translate.Translator
++import com.google.mlkit.nl.translate.TranslatorOptions
++import com.google.mlkit.vision.common.InputImage
++import com.google.mlkit.vision.text.TextRecognition
++import com.google.mlkit.vision.text.latin.TextRecognizerOptions
++import java.io.File
++import java.io.FileWriter
++import java.text.SimpleDateFormat
++import java.util.Date
++import java.util.Locale
++import java.util.concurrent.TimeUnit
++import kotlin.math.abs
++
++data class SubtitleEvent(
++	val en: String,
++	val vi: String?,          // null = subtitle disappeared, hide overlay
++	val fromCache: Boolean = false
++)
++
++class SubtitleScanner(
++	private val surfaceView: SurfaceView,
++	private val logDir: File?,
++	private val onEvent: (SubtitleEvent) -> Unit,
++	/** Subtitle band as a fraction of the video frame (GTA-style bottom-center subtitles). */
++	private val roi: RectF = RectF(0.10f, 0.74f, 0.90f, 0.97f),
++	/** Sampling period. 66 ms ~ 15 fps on the small ROI only. */
++	private val intervalMs: Long = 66L,
++	/** OCR/copy resolution of the band; PixelCopy scales into this. */
++	private val outWidth: Int = 1280,
++	/** Hide the overlay only after the band has been empty this long. */
++	private val clearAfterMs: Long = 2500L
++)
++{
++	companion object
++	{
++		const val TAG = "VietSub"
++		private const val SIG_W = 64
++		private const val SIG_H = 16
++		/** Mean abs luma difference (0..255) that counts as "the subtitle changed". */
++		private const val CHANGE_THRESHOLD = 4.0
++	}
++
++	private val thread = HandlerThread("VietSubScanner").apply { start() }
++	private val handler = Handler(thread.looper)
++	private val mainHandler = Handler(Looper.getMainLooper())
++
++	private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
++	private val translator: Translator = Translation.getClient(
++		TranslatorOptions.Builder()
++			.setSourceLanguage(TranslateLanguage.ENGLISH)
++			.setTargetLanguage(TranslateLanguage.VIETNAMESE)
++			.build())
++	@Volatile private var translatorReady = false
++
++	private var bitmap: Bitmap? = null
++	private var lastSig: IntArray? = null
++	private var lastKey: String = ""
++	private var lastNonEmptyAt = 0L
++	private var showing = false
++	private val cache = HashMap<String, String>()
++	@Volatile private var running = false
++	private var csv: FileWriter? = null
++
++	fun start()
++	{
++		if(running) return
++		running = true
++		handler.post {
++			openCsv()
++			try
++			{
++				// One-time ~30 MB model download (needs internet the first time only).
++				Tasks.await(translator.downloadModelIfNeeded(DownloadConditions.Builder().build()), 120, TimeUnit.SECONDS)
++				translatorReady = true
++				Log.i(TAG, "EN->VI model ready")
++			}
++			catch(e: Exception)
++			{
++				Log.e(TAG, "Translation model download failed, showing OCR text only", e)
++			}
++			tick()
++		}
++	}
++
++	fun stop()
++	{
++		running = false
++		handler.removeCallbacksAndMessages(null)
++		handler.post {
++			csv?.close(); csv = null
++		}
++	}
++
++	fun release()
++	{
++		stop()
++		handler.post {
++			recognizer.close()
++			translator.close()
++			thread.quitSafely()
++		}
++	}
++
++	private fun scheduleNext() { if(running) handler.postDelayed({ tick() }, intervalMs) }
++
++	private fun tick()
++	{
++		if(!running) return
++		val holder = surfaceView.holder
++		val surface = holder.surface
++		val frame = holder.surfaceFrame
++		if(surface == null || !surface.isValid || frame.width() <= 0 || frame.height() <= 0)
++		{
++			scheduleNext(); return
++		}
++		val src = Rect(
++			(frame.width() * roi.left).toInt(), (frame.height() * roi.top).toInt(),
++			(frame.width() * roi.right).toInt(), (frame.height() * roi.bottom).toInt())
++		val outH = (outWidth.toFloat() * src.height() / src.width()).toInt().coerceAtLeast(1)
++		val bmp = bitmap?.takeIf { it.width == outWidth && it.height == outH }
++			?: Bitmap.createBitmap(outWidth, outH, Bitmap.Config.ARGB_8888).also { bitmap = it }
++
++		val tGrab = SystemClock.elapsedRealtime()
++		try
++		{
++			PixelCopy.request(surfaceView, src, bmp, { result ->
++				if(result == PixelCopy.SUCCESS)
++					process(bmp, tGrab)
++				scheduleNext()
++			}, handler)
++		}
++		catch(e: IllegalArgumentException)
++		{
++			scheduleNext()
++		}
++	}
++
++	/** Runs on the scanner thread. */
++	private fun process(bmp: Bitmap, tGrab: Long)
++	{
++		val tCopied = SystemClock.elapsedRealtime()
++		val sig = signature(bmp)
++		val prev = lastSig
++		lastSig = sig
++		val changed = prev == null || diff(prev, sig) > CHANGE_THRESHOLD
++		if(!changed)
++		{
++			maybeClear(tCopied)
++			return
++		}
++
++		val ocrStart = SystemClock.elapsedRealtime()
++		val text = try
++		{
++			Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)), 2, TimeUnit.SECONDS).text
++		}
++		catch(e: Exception) { Log.w(TAG, "OCR failed", e); return }
++		val ocrEnd = SystemClock.elapsedRealtime()
++
++		val en = text.replace(Regex("\\s+"), " ").trim()
++		if(en.length < 2)
++		{
++			maybeClear(ocrEnd)
++			return
++		}
++		lastNonEmptyAt = ocrEnd
++
++		val key = normalize(en)
++		if(key == lastKey || similarity(key, lastKey) > 0.9)
++			return   // same line, OCR jitter / background moved behind it
++		lastKey = key
++
++		var fromCache = false
++		val trStart = SystemClock.elapsedRealtime()
++		val vi: String = cache[key]?.also { fromCache = true } ?: run {
++			if(!translatorReady) en
++			else try
++			{
++				Tasks.await(translator.translate(en), 3, TimeUnit.SECONDS).also { cache[key] = it }
++			}
++			catch(e: Exception) { Log.w(TAG, "translate failed", e); en }
++		}
++		val trEnd = SystemClock.elapsedRealtime()
++
++		showing = true
++		mainHandler.post { onEvent(SubtitleEvent(en, vi, fromCache)) }
++
++		val line = listOf(
++			SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()),
++			tCopied - tGrab,            // PixelCopy
++			ocrEnd - ocrStart,          // OCR
++			trEnd - trStart,            // translate
++			trEnd - tGrab,              // grab -> ready to draw
++			fromCache,
++			csvEscape(en), csvEscape(vi)
++		).joinToString(",")
++		Log.i(TAG, line)
++		csv?.apply { write(line); write("\n"); flush() }
++	}
++
++	private fun maybeClear(now: Long)
++	{
++		if(showing && now - lastNonEmptyAt > clearAfterMs)
++		{
++			showing = false
++			lastKey = ""
++			mainHandler.post { onEvent(SubtitleEvent("", null)) }
++		}
++	}
++
++	private fun signature(bmp: Bitmap): IntArray
++	{
++		val small = Bitmap.createScaledBitmap(bmp, SIG_W, SIG_H, true)
++		val px = IntArray(SIG_W * SIG_H)
++		small.getPixels(px, 0, SIG_W, 0, 0, SIG_W, SIG_H)
++		small.recycle()
++		for(i in px.indices)
++		{
++			val c = px[i]
++			px[i] = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
++		}
++		return px
++	}
++
++	private fun diff(a: IntArray, b: IntArray): Double
++	{
++		var s = 0L
++		for(i in a.indices) s += abs(a[i] - b[i])
++		return s.toDouble() / a.size
++	}
++
++	private fun normalize(s: String) = s.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), "").trim()
++
++	/** Cheap similarity: 1 - levenshtein / maxLen. Lines are short, so O(n*m) is fine. */
++	private fun similarity(a: String, b: String): Double
++	{
++		if(a.isEmpty() || b.isEmpty()) return 0.0
++		val prev = IntArray(b.length + 1) { it }
++		val cur = IntArray(b.length + 1)
++		for(i in 1..a.length)
++		{
++			cur[0] = i
++			for(j in 1..b.length)
++				cur[j] = minOf(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + if(a[i - 1] == b[j - 1]) 0 else 1)
++			System.arraycopy(cur, 0, prev, 0, cur.size)
++		}
++		return 1.0 - prev[b.length].toDouble() / maxOf(a.length, b.length)
++	}
++
++	private fun openCsv()
++	{
++		val dir = logDir ?: return
++		try
++		{
++			dir.mkdirs()
++			val f = File(dir, "vietsub-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".csv")
++			csv = FileWriter(f).apply { write("time,copy_ms,ocr_ms,translate_ms,total_ms,cache,en,vi\n") }
++			Log.i(TAG, "Logging to ${f.absolutePath}")
++		}
++		catch(e: Exception) { Log.w(TAG, "cannot open csv", e) }
++	}
++
++	private fun csvEscape(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
++}
+diff --git a/android/app/src/main/res/layout/activity_stream.xml b/android/app/src/main/res/layout/activity_stream.xml
+index 77a3165..e16547d 100644
+--- a/android/app/src/main/res/layout/activity_stream.xml
++++ b/android/app/src/main/res/layout/activity_stream.xml
+@@ -26,6 +26,25 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="center"/>
+ 
++    <TextView
++        android:id="@+id/vietsubText"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="bottom|center_horizontal"
++        android:layout_marginBottom="24dp"
++        android:layout_marginStart="48dp"
++        android:layout_marginEnd="48dp"
++        android:background="#B3000000"
++        android:paddingStart="16dp"
++        android:paddingEnd="16dp"
++        android:paddingTop="6dp"
++        android:paddingBottom="6dp"
++        android:gravity="center"
++        android:textColor="#FFFFFF"
++        android:textSize="22sp"
++        android:visibility="gone"
++        android:elevation="10dp"/>
++
+     <fragment
+         android:id="@+id/controlsFragment"
+         android:name="com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment"
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 6ab2beb..fd55d4e 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">Chiaki</string>
++    <string name="app_name">VietSub P0</string>
+     <string name="title_main">Chiaki 千秋</string>
+     <string name="title_settings">Settings</string>
+     <string name="alert_message_standby_wakeup">The Console is currently in standby mode. Do you want to send a Wakeup packet instead of trying to connect immediately?</string>
+diff --git a/android/gradle/libs.versions.toml b/android/gradle/libs.versions.toml
+index 2e92977..f41feed 100644
+--- a/android/gradle/libs.versions.toml
++++ b/android/gradle/libs.versions.toml
+@@ -17,6 +17,8 @@ material = "1.12.0"
+ oboe = "1.10.0"
+ 
+ [libraries]
++mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version = "16.0.1" }
++mlkit-translate = { module = "com.google.mlkit:translate", version = "17.0.3" }
+ activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+ appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+ core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
+-- 
+2.34.1
+

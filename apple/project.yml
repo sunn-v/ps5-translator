@@ -1,0 +1,40 @@
+# XcodeGen: `xcodegen generate` trong apple/ → VietSubMac.xcodeproj (không commit .xcodeproj)
+name: VietSubMac
+options:
+  bundleIdPrefix: cafe.getapps
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  VietSubKit:
+    path: VietSubKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64   # ChiakiLib/VietSubCoreFFI hiện chỉ có arm64
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  VietSubMac:
+    type: application
+    platform: macOS
+    sources:
+      - VietSubMac
+      - path: ../profiles   # hồ sơ game (gta6.yaml) → Resources của app
+        buildPhase: resources
+    dependencies:
+      - package: VietSubKit
+    info:
+      path: VietSubMac/Info.plist
+      properties:
+        CFBundleDisplayName: VietSub
+        LSApplicationCategoryType: public.app-category.games
+        NSHumanReadableCopyright: "AGPL-3.0 · dựa trên chiaki-ng"
+        NSLocalNetworkUsageDescription: "VietSub tìm và kết nối PS5 trong mạng LAN để chơi Remote Play."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cafe.getapps.vietsub
+        PRODUCT_NAME: VietSub
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"   # "Sign to Run Locally"; build-mac.sh tự ký lại

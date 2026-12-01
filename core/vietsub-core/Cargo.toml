@@ -1,0 +1,16 @@
+[package]
+name = "vietsub-core"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[lib]
+name = "vietsub_core"
+# staticlib: nhúng vào app Apple; cdylib: uniffi-bindgen đọc metadata ở library mode; lib: cargo test
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[dependencies]
+uniffi = { workspace = true }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"

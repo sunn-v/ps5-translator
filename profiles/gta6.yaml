@@ -1,0 +1,78 @@
+# Hồ sơ game: vùng phụ đề mặc định + chỉ dẫn cho bản dịch AI (T2).
+# Bản người dùng sửa: ~/Library/Application Support/VietSub/profiles/gta6.yaml (Cài đặt → Nhân vật → Mở hồ sơ).
+# Sửa xong mở lại cửa sổ stream là có hiệu lực; bản AI cũ trong kho câu tự được dịch lại theo hồ sơ mới.
+id: gta6
+name: Grand Theft Auto VI
+
+# Dải phụ đề (tỉ lệ khung hình, gốc trên-trái) và kiểu căn: phụ đề GTA căn giữa.
+roi: { x: 0.10, y: 0.74, w: 0.80, h: 0.23 }
+center_aligned: true
+# Phụ đề GTA viết thường-hoa; dòng toàn chữ hoa trong dải phụ đề là nhãn nút/menu ("CLOSE", "MOVE").
+ignore_all_caps: true
+
+# Nhãn người nói trong phụ đề. Gặp nhãn mới (xem Cài đặt → Nhân vật mới gặp) thì thêm vào đây:
+#   Ten: { gender: male|female, about: "là ai, quan hệ với Jason/Lucia, giọng nói" }
+#   NhomHoacVai: { group: true, about: "..." }
+characters:
+  Jason:
+    gender: male
+    about: "Jason Duval, nhân vật chính, người yêu của Lucia; giọng bình thản, hay đùa khô"
+  Lucia:
+    gender: female
+    about: "Lucia Caminos, nhân vật chính, người yêu của Jason, vừa ra tù; thẳng tính, hay chửi thề"
+  Kingfishers:
+    group: true
+    about: "đám giang hồ địa phương: nói thô, với người lạ xưng tao gọi mày"
+  Enemy:
+    group: true
+    about: "kẻ địch đang đánh nhau/đấu súng với nhân vật chính: tao – mày, chửi thề"
+  Opponent:
+    about: "đối thủ trong trò chơi nhỏ (bida, bài…), giọng khiêu khích: tao – mày"
+  Stranger:
+    about: "người qua đường không quen: tôi – anh/chị, trừ khi đang gây sự"
+  Local:
+    about: "dân địa phương (nhiều người khác nhau, thường ở vùng ven biển/quê): nói suồng sã; trêu chọc hay gây sự thì tao – mày, bình thường thì tôi – anh"
+
+# Xưng hô cố định giữa từng cặp (a xưng a_self, gọi b là a_calls_b; b xưng b_self, gọi a là b_calls_a).
+relations:
+  - { a: Jason, b: Lucia, a_self: anh, a_calls_b: em, b_self: em, b_calls_a: anh }
+
+# Tên riêng giữ nguyên. Nhóm nhân vật cuối lấy từ tài liệu Rockstar 2025, CHƯA xác nhận trong game:
+# gặp ai thì chuyển người đó lên `characters` kèm giới tính + quan hệ.
+names:
+  - Leonida
+  - Leonida Keys
+  - Vice City
+  - Port Gellhorn
+  - Ambrosia
+  - Grassrivers
+  - Mount Kalaga
+  - Fleeca
+  - Kingfishers
+  - Duval
+  - Caminos
+  - Cal
+  - Boobie
+  - Dre'Quan
+  - Real Dimez
+  - Raul
+  - Brian
+
+# Tiếng lóng / thuật ngữ → cách dịch thống nhất.
+glossary:
+  cops: cớm
+  heist: phi vụ
+  crew: băng
+  stash: chỗ giấu đồ
+  getaway car: xe tẩu thoát
+  cue: cây cơ
+
+# Quy tắc chung cho các cặp không có trong `relations`.
+pronouns: |
+  Nói với cảnh sát hoặc người lạ: "tôi" – "anh/chị/ông". Giữa côn đồ, kẻ thù khi gây gổ: "tao" – "mày".
+  Bạn bè ngang hàng thân thiết: "tao" – "mày" hoặc "tôi" – "ông/bà" tuỳ giọng câu gốc.
+  Nếu không rõ ai nói với ai, dựa vào các câu trước; vẫn không rõ thì dùng "tôi" – "anh".
+
+style: |
+  Văn nói tự nhiên như phụ đề phim hành động, ngắn để đọc kịp trong 2–3 giây.
+  Giữ sắc thái thô/chửi ở mức vừa phải, không làm câu lịch sự hơn bản gốc.

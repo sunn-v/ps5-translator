@@ -1,0 +1,13 @@
+chiaki-ng/
+.DS_Store
+*.apk
+.env.local
+build/
+core/target/
+apple/*.xcodeproj
+apple/VietSubKit/.build/
+apple/VietSubKit/.swiftpm/
+# sinh bởi native/build-chiaki-apple.sh và core/build-apple.sh
+apple/VietSubKit/Frameworks/
+apple/VietSubKit/Sources/VietSubKit/Generated/
+tools/bench/.build/

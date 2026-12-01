@@ -1,0 +1,9 @@
+[workspace]
+members = ["vietsub-core", "uniffi-bindgen"]
+resolver = "2"
+
+[workspace.dependencies]
+uniffi = "0.33"
+
+[profile.release]
+lto = true

@@ -1,0 +1,95 @@
+1
+00:00:01,000 --> 00:00:05,410
+Jason: We need to get out of here before the cops show up.
+
+2
+00:00:06,010 --> 00:00:09,385
+Lucia: Then stop talking and drive.
+
+3
+00:00:09,985 --> 00:00:12,685
+Keep your head down.
+
+4
+00:00:13,285 --> 00:00:16,975
+Jason: I told you this job was a bad idea.
+
+5
+00:00:16,975 --> 00:00:20,890
+Lucia: You said that about the last three jobs.
+
+6
+00:00:21,490 --> 00:00:24,820
+Jason: And I was right every time.
+
+7
+00:00:25,420 --> 00:00:30,190
+Mechanic: The car's ready, but the brakes are still a little soft.
+
+8
+00:00:30,790 --> 00:00:33,760
+Jason: Soft brakes. Great.
+
+9
+00:00:33,760 --> 00:00:37,180
+Lucia: Take the bridge, it's faster.
+
+10
+00:00:37,780 --> 00:00:41,965
+Jason: The bridge is where they'll be waiting for us.
+
+11
+00:00:42,565 --> 00:00:47,020
+Radio: Heavy traffic reported on the highway heading north.
+
+12
+00:00:47,620 --> 00:00:50,410
+Lucia: Turn left here!
+
+13
+00:00:50,410 --> 00:00:53,155
+Jason: Hold on tight.
+
+14
+00:00:53,755 --> 00:00:57,625
+Lucia: Where did you learn to drive like that?
+
+15
+00:00:58,225 --> 00:01:02,770
+Jason: Long story. I'll tell you when we're not being chased.
+
+16
+00:01:03,370 --> 00:01:07,285
+Officer: Pull over and step out of the vehicle!
+
+17
+00:01:07,285 --> 00:01:09,850
+Lucia: Not today.
+
+18
+00:01:10,450 --> 00:01:14,815
+Jason: Find us somewhere quiet to lay low for a few days.
+
+19
+00:01:15,415 --> 00:01:19,105
+Lucia: My cousin has a place by the docks.
+
+20
+00:01:19,705 --> 00:01:22,585
+Jason: Can we trust him?
+
+21
+00:01:22,585 --> 00:01:26,365
+Lucia: About as much as we trust each other.
+
+22
+00:01:26,965 --> 00:01:30,295
+Jason: That's not very reassuring.
+
+23
+00:01:30,895 --> 00:01:34,135
+Lucia: It wasn't supposed to be.
+
+24
+00:01:34,735 --> 00:01:37,255
+Jason: Let's go.
